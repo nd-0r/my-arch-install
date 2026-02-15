@@ -1,0 +1,13 @@
+[Unit]
+Description=Automated Arch Install
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=python -m archinstall /install.py
+StandardInput=tty
+TTYPath=/dev/tty1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,54 @@
+FROM ubuntu:22.04 AS build
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install build dependencies
+RUN --mount=type=cache,target=/var/cache/apt \
+    --mount=type=cache,target=/var/lib/apt/lists \
+    apt-get update && apt-get install -y \
+    build-essential \
+    git \
+    uuid-dev \
+    iasl \
+    nasm \
+    python3 \
+    python3-distutils \
+    gcc \
+    g++ \
+    make \
+    libssl-dev
+
+# Clone edk2
+WORKDIR /edk2
+RUN git clone https://github.com/tianocore/edk2.git . \
+    && git submodule update --init
+
+# Build BaseTools
+RUN make -C BaseTools
+
+# Set up build environment
+ENV EDK_TOOLS_PATH=/edk2/BaseTools
+ENV WORKSPACE=/edk2
+ENV PACKAGES_PATH=/edk2
+
+# Build non-SMM OVMF
+RUN bash -c '\
+    source edksetup.sh && \
+    build \
+      -a X64 \
+      -t GCC5 \
+      -p OvmfPkg/OvmfPkgX64.dsc \
+      -D SMM_REQUIRE=FALSE \
+'
+
+# Copy firmware to a clean output directory
+RUN mkdir /out && \
+    cp Build/OvmfX64/*/FV/OVMF_CODE.fd /out/ && \
+    cp Build/OvmfX64/*/FV/OVMF_VARS.fd /out/
+
+
+FROM scratch
+
+COPY --from=build /edk2/Build/OvmfX64/*/FV/OVMF_CODE.fd ./x64/OVMF_CODE.fd
+COPY --from=build /edk2/Build/OvmfX64/*/FV/OVMF_VARS.fd ./x64/OVMF_VARS.fd
+
