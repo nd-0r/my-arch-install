@@ -5,7 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=python -m archinstall /install.py
+ExecStart=/usr/bin/installer
 StandardInput=tty
 TTYPath=/dev/tty1
 

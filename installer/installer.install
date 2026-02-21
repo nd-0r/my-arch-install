@@ -1,0 +1,8 @@
+post_install() {
+    systemctl daemon-reload
+    systemctl enable installer.service
+}
+
+post_upgrade() {
+    systemctl daemon-reload
+}

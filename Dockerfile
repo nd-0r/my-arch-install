@@ -146,7 +146,16 @@ COPY "${GRUB_SOURCE}"/*.cfg "${_GRUB_STAGING_DIR}/configs"
 RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt source /mnt/make_bootmode_uefi.sh; _make_bootmode_uefi.grub
 
 
-FROM setup-uefi-grub AS cleanup-pacstrap-dir
+FROM setup-uefi-grub AS install-installer
+
+ARG INSTALLER_PKG_FILE
+
+COPY "${INSTALLER_PKG_FILE}" /tmp/installer.pkg.tar.zst
+
+RUN pacman --noconfirm --needed --root "${_PACSTRAP_DIR}" --dbpath "${_PACSTRAP_DIR}"/var/lib/pacman -U /tmp/installer.pkg.tar.zst
+
+
+FROM install-installer AS cleanup-pacstrap-dir
 
 RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt source /mnt/cleanup_pacstrap_dir.sh; _cleanup_pacstrap_dir
 
@@ -169,6 +178,3 @@ ARG _OUTDIR
 ARG IMAGE_NAME
 
 COPY --from=build-iso-image "${_OUTDIR}/${IMAGE_NAME}" "${IMAGE_NAME}"
-
-
-

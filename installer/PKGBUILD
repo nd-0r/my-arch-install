@@ -1,0 +1,21 @@
+pkgname=nd-0r-archinstall
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="My Arch Linux installer"
+arch=(any)
+url="https://andreworals.com"
+license=('GPL-3.0-only')
+depends=(archinstall)
+source=('installer.pyz'
+        'installer.service')
+install=installer.install
+sha256sums=('SKIP'
+            'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/installer.pyz" \
+        "$pkgdir/usr/bin/installer"
+
+    install -Dm644 "$srcdir/installer.service" \
+        "$pkgdir/usr/lib/systemd/system/installer.service"
+}
