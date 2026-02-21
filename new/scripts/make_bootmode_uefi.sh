@@ -3,7 +3,12 @@
 shopt -s extglob
 set -e
 
-uefi_arch=(['x86_64']='x64' ['aarch64']='AA64' ['riscv64']='RISCV64' ['loongarch64']='LOONGARCH64')
+readonly -A uefi_arch=(
+    ['x86_64']='x64'
+    ['aarch64']='AA64'
+    ['riscv64']='RISCV64'
+    ['loongarch64']='LOONGARCH64'
+)
 efiboot_files=()
 
 _make_common_bootmode_grub_cfg() {

@@ -31,6 +31,8 @@ ENV EDK_TOOLS_PATH=/edk2/BaseTools
 ENV WORKSPACE=/edk2
 ENV PACKAGES_PATH=/edk2
 
+# RUN sed -i 's/gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x8000004F/gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0xFFFFFFFF/' OvmfPkg/OvmfPkgX64.dsc
+
 # Build non-SMM OVMF
 RUN bash -c '\
     source edksetup.sh && \

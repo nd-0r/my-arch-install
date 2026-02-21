@@ -46,7 +46,7 @@ _mkairootfs_squashfs() {
 
 # Create an EROFS image containing the root file system and saves it on the ISO 9660 file system.
 _mkairootfs_erofs() {
-    local mkfs_erofs_options=()
+    local mkfs_erofs_options=('--quiet')
 
     install -d -m 0755 -- "${_ISOFS_DIR}/${ISO_NAME}/${ARCH}"
     local image_path="${_ISOFS_DIR}/${ISO_NAME}/${ARCH}/airootfs.erofs"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -e
+set -x
 
 # SYSLINUX MBR (isohybrid) and El Torito
 _add_xorrisofs_options_bios.syslinux() {

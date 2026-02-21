@@ -141,7 +141,7 @@ FROM setup-bios-syslinux AS setup-uefi-grub
 
 RUN mkdir -p "${_GRUB_STAGING_DIR}/configs"
 
-# COPY "${GRUB_SOURCE}"/*.cfg "${_GRUB_STAGING_DIR}/configs"
+COPY "${GRUB_SOURCE}"/*.cfg "${_GRUB_STAGING_DIR}/configs"
 
 RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt source /mnt/make_bootmode_uefi.sh; _make_bootmode_uefi.grub
 
