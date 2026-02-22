@@ -101,7 +101,7 @@ _build_iso_image() {
         xorrisofs_options+=('-no-pad')
     fi
 
-    rm -f -- "${_OUTDIR}/${IMAGE_NAME}"
+    rm -f -- "${OUTDIR}/${IMAGE_NAME}"
     xorriso "${xorriso_options[@]}" -as mkisofs \
         -iso-level 3 \
         -full-iso9660-filenames \
@@ -113,9 +113,9 @@ _build_iso_image() {
         -publisher "${ISO_PUBLISHER}" \
         -preparer "prepared by ${ISO_NAME}" \
         "${xorrisofs_options[@]}" \
-        -output "${_OUTDIR}/${IMAGE_NAME}" \
+        -output "${OUTDIR}/${IMAGE_NAME}" \
         "${_ISOFS_DIR}/"
-    du -h -- "${_OUTDIR}/${IMAGE_NAME}"
+    du -h -- "${OUTDIR}/${IMAGE_NAME}"
 }
 
 

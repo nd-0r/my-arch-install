@@ -4,9 +4,7 @@ ARG ISO_UUID="" # REQUIRED
 ARG ISO_NAME="arch"
 ARG ISO_PUBLISHER="nd-0r"
 ARG ISO_LABEL="ARCH"
-ARG IMAGE_NAME="${ISO_NAME}_${ISO_VERSION}.iso"
-
-ARG _OUTDIR="/outiso"
+ARG IMAGE_NAME="" # REQUIRED
 
 FROM archlinux AS base
 
@@ -18,7 +16,6 @@ ARG ISO_NAME
 ARG ISO_PUBLISHER
 ARG ISO_LABEL
 ARG IMAGE_NAME
-ARG _OUTDIR
 # End passthrough
 
 ARG PACMAN_CONF_SOURCE="./pacman.conf"
@@ -41,10 +38,11 @@ ARG _GRUB_STAGING_DIR="/tmp/grub"
 ARG _ISOFS_DIR="${_BUILD_WORKDIR}/iso"
 ARG _SEARCH_FILENAME="${_ISOFS_DIR}/boot/${ISO_UUID}.uuid"
 ARG _EFIBOOTIMG="${_BUILD_WORKDIR}/efiboot.img"
+ARG _OUTDIR="/var/run/out"
 
 ARG UCODES="intel-uc.img intel-ucode.img amd-uc.img amd-ucode.img early_ucode.cpio microcode.cpio"
 
-RUN --mount=type=cache,target=/var/cache/pacman/pkg \
+RUN --mount=type=cache,target=/var/cache/pacman \
     --mount=type=cache,target=/var/lib/pacman/sync \
         pacman -Sy --noconfirm --needed ${_PACKAGES}
 
@@ -68,7 +66,7 @@ RUN if [[ -e "${_PACSTRAP_DIR}/etc/shadow" ]]; then chmod 400 "${_PACSTRAP_DIR}/
 
 FROM create-pacstrap-dir AS pacstrap
 
-RUN --mount=type=cache,target=/var/cache/pacman/pkg \
+RUN --mount=type=cache,target=/var/cache/pacman \
     --mount=type=cache,target=/var/lib/pacman/sync \
     --security=insecure \
         env -u TMPDIR pacstrap -C "${_PACMAN_CONF_DEST}" -c -G -M -- "${_PACSTRAP_DIR}" ${PACKAGES}
@@ -152,7 +150,7 @@ ARG INSTALLER_PKG_FILE
 
 COPY "${INSTALLER_PKG_FILE}" /tmp/installer.pkg.tar.zst
 
-RUN pacman --noconfirm --needed --root "${_PACSTRAP_DIR}" --dbpath "${_PACSTRAP_DIR}"/var/lib/pacman -U /tmp/installer.pkg.tar.zst
+RUN pacman --noconfirm --needed --sysroot "${_PACSTRAP_DIR}" -U /tmp/installer.pkg.tar.zst
 
 
 FROM install-installer AS cleanup-pacstrap-dir
@@ -169,7 +167,9 @@ FROM prepare-airootfs-image AS build-iso-image
 
 RUN mkdir -p "${_OUTDIR}"
 
-RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt source /mnt/build_iso_image.sh; _build_iso_image
+RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt \
+    --mount=type=tmpfs,target="${_OUTDIR}",size=4G \
+      source /mnt/build_iso_image.sh; _build_iso_image
 
 
 FROM scratch
