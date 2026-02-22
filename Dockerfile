@@ -25,7 +25,7 @@ ARG GRUB_SOURCE="./grub"
 ARG SCRIPTS_SOURCE="./scripts"
 ARG ARCH="x86_64"
 ARG PACKAGES="base cloud-init hyperv linux mkinitcpio mkinitcpio-archiso open-vm-tools openssh pv qemu-guest-agent syslinux virtualbox-guest-utils-nox archinstall"
-ARG AIROOTFS_IMAGE_TYPE="erofs"
+ARG AIROOTFS_IMAGE_TYPE="squashfs"
 
 ARG _PACKAGES="arch-install-scripts awk dosfstools e2fsprogs erofs-utils findutils grub gzip libarchive libisoburn mtools openssl pacman sed squashfs-tools"
 ARG _BUILD_WORKDIR="/archiso"
