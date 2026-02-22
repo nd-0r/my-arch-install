@@ -168,7 +168,7 @@ FROM prepare-airootfs-image AS build-iso-image
 RUN mkdir -p "${_OUTDIR}"
 
 RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt \
-    --mount=type=tmpfs,target="${_OUTDIR}",size=4G \
+    --mount=type=cache,target="${_OUTDIR}" \
       source /mnt/build_iso_image.sh; _build_iso_image
 
 

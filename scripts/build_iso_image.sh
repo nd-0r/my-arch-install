@@ -101,20 +101,30 @@ _build_iso_image() {
         xorrisofs_options+=('-no-pad')
     fi
 
-    rm -f -- "${OUTDIR}/${IMAGE_NAME}"
-    xorriso "${xorriso_options[@]}" -as mkisofs \
-        -iso-level 3 \
-        -full-iso9660-filenames \
-        -joliet \
-        -joliet-long \
-        -rational-rock \
-        -volid "${ISO_LABEL}" \
-        -appid "${ISO_NAME}" \
-        -publisher "${ISO_PUBLISHER}" \
-        -preparer "prepared by ${ISO_NAME}" \
-        "${xorrisofs_options[@]}" \
-        -output "${OUTDIR}/${IMAGE_NAME}" \
-        "${_ISOFS_DIR}/"
+    if [[ -e "${OUTDIR}/${IMAGE_NAME}" ]]; then
+        rootfs_name="$(xorriso -indev "${OUTDIR}/${IMAGE_NAME}" -ls "${ISO_NAME}/${ARCH}" 2>/dev/null \
+            | egrep "airootfs.(erofs|sfs)" \
+            | tr -d \')"
+
+        xorriso -indev "${OUTDIR}/${IMAGE_NAME}" \
+          -outdev "${OUTDIR}/${IMAGE_NAME}" \
+          -map "${_ISOFS_DIR}/${ISO_NAME}/${ARCH}/${rootfs_name}" "/${ISO_NAME}/${ARCH}/${rootfs_name}" \
+          -commit
+    else
+        xorriso "${xorriso_options[@]}" -as mkisofs \
+            -iso-level 3 \
+            -full-iso9660-filenames \
+            -joliet \
+            -joliet-long \
+            -rational-rock \
+            -volid "${ISO_LABEL}" \
+            -appid "${ISO_NAME}" \
+            -publisher "${ISO_PUBLISHER}" \
+            -preparer "prepared by ${ISO_NAME}" \
+            "${xorrisofs_options[@]}" \
+            -output "${OUTDIR}/${IMAGE_NAME}" \
+            "${_ISOFS_DIR}/"
+    fi
     du -h -- "${OUTDIR}/${IMAGE_NAME}"
 }
 
