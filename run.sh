@@ -28,9 +28,12 @@ Options:
     -d              set image type to hard disk instead of optical disc
     -h              print help
     -i [image]      image to boot into
+    -m              use the provided directory as a 9p device
     -s              use Secure Boot (only relevant when using UEFI)
+    -t              use provided file as target for install disk
     -u              set boot type to 'UEFI' (default)
     -v              use VNC display (instead of default SDL)
+    -x              set size of target for install disk
     -c [image]      attach an additional optical disc image (e.g. for cloud-init)
 
 Example:
@@ -38,6 +41,12 @@ Example:
     $ run_archiso -i archiso-2020.05.23-x86_64.iso
 EOF
     printf '%s' "${usagetext}"
+}
+
+cleanup_working_dir() {
+    if [[ -d "${working_dir}" && "${workdir_clean}" == 1 ]]; then
+        rm -rf -- "${working_dir}"
+    fi
 }
 
 get_ovmf_files() {
@@ -48,9 +57,12 @@ get_ovmf_files() {
   fi
 }
 
-cleanup_working_dir() {
-    if [[ -d "${working_dir}" ]]; then
-        rm -rf -- "${working_dir}"
+create_hdd() {
+    if [[ ! -e "${target_disk_file}" ]]; then
+        printf "Creating new target_disk_file: %s" "${target_disk_file}" >&2
+        qemu-img create -f qcow2 "${target_disk_file}" "${target_disk_size}"
+    else
+        printf "Using existing target_disk_file: %s" "${target_disk_file}" >&2
     fi
 }
 
@@ -84,10 +96,9 @@ check_architecture() {
 
 check_image() {
     if [[ -z "$image" ]]; then
-        printf '[%s] ERROR: Image name can not be empty.\n' "$app_name" >&2
-        exit 1
+        printf '[%s] WARNING: Image name is empty.\n' "$app_name" >&2
     fi
-    if [[ ! -f "$image" ]]; then
+    if [[ ! -z "$image" && ! -f "$image" ]]; then
         printf '[%s] ERROR: Image file (%s) does not exist.\n' "$app_name" "$image" >&2
         exit 1
     fi
@@ -105,21 +116,26 @@ run_image() {
         -k en-us
         -name 'archiso'
         -device 'virtio-scsi-pci,id=scsi0'
-        # -display "${display}"
-        # -audiodev 'pa,id=snd0'
+        -display "${display}"
         -device ich9-intel-hda
-        # -device 'hda-output,audiodev=snd0'
+        -device 'hda-output,audiodev=snd0'
+        -audiodev 'coreaudio,id=snd0'
         -device 'virtio-net-pci,romfile=,netdev=net0'
         -netdev 'user,id=net0,hostfwd=tcp::60022-:22'
         -device qemu-xhci
         -device usb-kbd
         -device usb-mouse
         -device usb-tablet
-        -device "scsi-${mediatype%rom},bus=scsi0.0,drive=${mediatype}0"
-        -drive "id=${mediatype}0,if=none,format=raw,media=${mediatype/hd/disk},read-only=on,file=${image}"
         -serial stdio
         -no-reboot
     )
+
+    if [[ -n "${image}" ]]; then
+        qemu_options+=(
+            -device "scsi-${mediatype%rom},bus=scsi0.0,drive=${mediatype}0"
+            -drive "id=${mediatype}0,if=none,format=raw,media=${mediatype/hd/disk},read-only=on,file=${image}"
+        )
+    fi
 
     # Use Hypervisor.framework acceleration if possible
     if [[ "$arch" == "$(uname -m)" || ( "$arch" == 'i686' && "$(uname -m)" == 'x86_64' ) ]]; then
@@ -146,11 +162,10 @@ run_image() {
     esac
 
     if [[ "$boot_type" == 'uefi' ]]; then
-        cp -av -- "${ovmf_vars[$arch]}" "${working_dir}/"
-
+        # Doesn't matter if we copy the ovmf files because we copy from docker if they don't exist.
         qemu_options+=(
             '-drive' "if=pflash,format=raw,unit=0,file=${ovmf_code[$arch]},read-only=on"
-            '-drive' "if=pflash,format=raw,unit=1,file=${working_dir}/${ovmf_vars[$arch]##*/}"
+            '-drive' "if=pflash,format=raw,unit=1,file=${ovmf_vars[$arch]}"
         )
 
         if (( secure_boot )); then
@@ -179,6 +194,18 @@ run_image() {
         qemu_options+=(-vnc 'vnc=0.0.0.0:13,vnc=[::]:0')
     fi
 
+    if [[ -n "${mount_dir}" ]]; then
+        qemu_options+=('-virtfs' local,path="${mount_dir}",security_model=none,mount_tag=hostshare)
+    fi
+
+
+    # Mount a boot disk for the installation
+    qemu_options+=(
+        -drive file="${target_disk_file}",format=qcow2,if=none,id=disk0
+        -device ahci,id=ahci
+        -device ide-hd,drive=disk0,bus=ahci.0
+    )
+
     "$qemu_command" "${qemu_options[@]}"
 }
 
@@ -194,12 +221,16 @@ declare -i use_vnc=0
 display='cocoa'
 qemu_command=''
 working_dir="$(mktemp -dt run_archiso.XXXXXXXXXX)"
-readonly -A ovmf_code=(['x86_64']="${working_dir}/edk2/x64/OVMF_CODE.fd")
-readonly -A ovmf_vars=(['x86_64']="${working_dir}/edk2/x64/OVMF_VARS.fd")
+declare -i workdir_clean=1
+declare -A ovmf_code=(['x86_64']="${working_dir}/edk2/x64/OVMF_CODE.fd")
+declare -A ovmf_vars=(['x86_64']="${working_dir}/edk2/x64/OVMF_VARS.fd")
+mount_dir=''
+target_disk_file="${working_dir}/sda.qcow2"
+target_disk_size='50G'
 trap cleanup_working_dir EXIT
 
 if (( ${#@} > 0 )); then
-    while getopts 'A:abc:dhi:suv' flag; do
+    while getopts 'A:abc:dhi:m:suvw:' flag; do
         case "$flag" in
             A)
                 arch="${OPTARG,,}"
@@ -223,15 +254,30 @@ if (( ${#@} > 0 )); then
             i)
                 image="$OPTARG"
                 ;;
+            m)
+                mount_dir="$OPTARG"
+                ;;
             u)
                 boot_type='uefi'
                 ;;
             s)
                 secure_boot=1
                 ;;
+            x)
+                target_disk_size="$OPTARG"
+                ;;
             v)
                 display='none'
                 use_vnc=1
+                ;;
+            w)
+                rmdir "${working_dir}"
+                working_dir="${OPTARG:-./run}"
+                mkdir -p "${working_dir}"
+                workdir_clean=0
+                target_disk_file="${working_dir}/disk.qcow2"
+                ovmf_code=(['x86_64']="${working_dir}/edk2/x64/OVMF_CODE.fd")
+                ovmf_vars=(['x86_64']="${working_dir}/edk2/x64/OVMF_VARS.fd")
                 ;;
             *)
                 printf '[%s] Error: Wrong option. Try "%s -h".\n' "$app_name" "$app_name" >&2
@@ -245,6 +291,7 @@ else
 fi
 
 get_ovmf_files
+create_hdd
 check_architecture
 check_image
 run_image

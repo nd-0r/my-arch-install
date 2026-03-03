@@ -5,7 +5,7 @@ pkgdesc="My Arch Linux installer"
 arch=(any)
 url="https://andreworals.com"
 license=('GPL-3.0-only')
-depends=(archinstall)
+depends=()
 source=('installer.pyz'
         'installer.service')
 install=installer.install

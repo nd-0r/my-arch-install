@@ -5,6 +5,8 @@ ARG ISO_NAME="arch"
 ARG ISO_PUBLISHER="nd-0r"
 ARG ISO_LABEL="ARCH"
 ARG IMAGE_NAME="" # REQUIRED
+ARG BUILD_MODE="release"
+ARG _OUTDIR="/var/run/out"
 
 FROM archlinux AS base
 
@@ -16,6 +18,7 @@ ARG ISO_NAME
 ARG ISO_PUBLISHER
 ARG ISO_LABEL
 ARG IMAGE_NAME
+ARG _OUTDIR
 # End passthrough
 
 ARG PACMAN_CONF_SOURCE="./pacman.conf"
@@ -24,7 +27,8 @@ ARG SYSLINUX_SOURCE="./syslinux"
 ARG GRUB_SOURCE="./grub"
 ARG SCRIPTS_SOURCE="./scripts"
 ARG ARCH="x86_64"
-ARG PACKAGES="base cloud-init hyperv linux mkinitcpio mkinitcpio-archiso open-vm-tools openssh pv qemu-guest-agent syslinux virtualbox-guest-utils-nox archinstall"
+ARG BASE_PACKAGES="base cloud-init linux syslinux mkinitcpio-archiso mkinitcpio pv"
+ARG PACKAGES="openssh qemu-guest-agent archinstall efibootmgr"
 ARG AIROOTFS_IMAGE_TYPE="squashfs"
 
 ARG _PACKAGES="arch-install-scripts awk dosfstools e2fsprogs erofs-utils findutils grub gzip libarchive libisoburn mtools openssl pacman sed squashfs-tools"
@@ -38,7 +42,6 @@ ARG _GRUB_STAGING_DIR="/tmp/grub"
 ARG _ISOFS_DIR="${_BUILD_WORKDIR}/iso"
 ARG _SEARCH_FILENAME="${_ISOFS_DIR}/boot/${ISO_UUID}.uuid"
 ARG _EFIBOOTIMG="${_BUILD_WORKDIR}/efiboot.img"
-ARG _OUTDIR="/var/run/out"
 
 ARG UCODES="intel-uc.img intel-ucode.img amd-uc.img amd-ucode.img early_ucode.cpio microcode.cpio"
 
@@ -60,8 +63,8 @@ RUN --mount=type=bind,source="${AIROOTFS_SOURCE}",target=/mnt cp -af --no-preser
 RUN pacman-conf --config "${_PACMAN_CONF_STAGING}" \
         | sed "/CacheDir/d;/DBPath/d;/HookDir/d;/LogFile/d;/RootDir/d;/\[options\]/a CacheDir = ${_PACMAN_CACHE_DIR}/\[options\]/a HookDir = ${_PACSTRAP_DIR}/etc/pacman.d/hooks/" > "${_PACMAN_CONF_DEST}"
 
-RUN if [[ -e "${_PACSTRAP_DIR}/etc/shadow" ]]; then chown 0:0 "${_PACSTRAP_DIR}/etc/shadow"; fi
-RUN if [[ -e "${_PACSTRAP_DIR}/etc/shadow" ]]; then chmod 400 "${_PACSTRAP_DIR}/etc/shadow"; fi
+RUN chown 0:0 "${_PACSTRAP_DIR}/etc/shadow" || true
+RUN chmod 400 "${_PACSTRAP_DIR}/etc/shadow" || true
 
 
 FROM create-pacstrap-dir AS pacstrap
@@ -69,7 +72,7 @@ FROM create-pacstrap-dir AS pacstrap
 RUN --mount=type=cache,target=/var/cache/pacman \
     --mount=type=cache,target=/var/lib/pacman/sync \
     --security=insecure \
-        env -u TMPDIR pacstrap -C "${_PACMAN_CONF_DEST}" -c -G -M -- "${_PACSTRAP_DIR}" ${PACKAGES}
+        env -u TMPDIR pacstrap -C "${_PACMAN_CONF_DEST}" -c -K -M -- "${_PACSTRAP_DIR}" ${BASE_PACKAGES}
 
 
 FROM pacstrap AS write-versions
@@ -144,13 +147,24 @@ COPY "${GRUB_SOURCE}"/*.cfg "${_GRUB_STAGING_DIR}/configs"
 RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt source /mnt/make_bootmode_uefi.sh; _make_bootmode_uefi.grub
 
 
-FROM setup-uefi-grub AS install-installer
+FROM setup-uefi-grub AS install-packages
+
+ARG PACKAGES
+
+RUN --mount=type=cache,target=/var/cache/pacman \
+    --mount=type=cache,target=/var/lib/pacman/sync \
+    --security=insecure \
+        env -u TMPDIR pacstrap -C "${_PACMAN_CONF_DEST}" -c -K -M -- "${_PACSTRAP_DIR}" ${PACKAGES}
+
+
+FROM install-packages AS install-installer
 
 ARG INSTALLER_PKG_FILE
+ARG BUILD_MODE
 
 COPY "${INSTALLER_PKG_FILE}" /tmp/installer.pkg.tar.zst
 
-RUN pacman --noconfirm --needed --sysroot "${_PACSTRAP_DIR}" -U /tmp/installer.pkg.tar.zst
+RUN if [[ "${BUILD_MODE}" == "release" ]]; then pacman --noconfirm --needed --sysroot "${_PACSTRAP_DIR}" -U /tmp/installer.pkg.tar.zst; fi
 
 
 FROM install-installer AS cleanup-pacstrap-dir
@@ -168,13 +182,12 @@ FROM prepare-airootfs-image AS build-iso-image
 RUN mkdir -p "${_OUTDIR}"
 
 RUN --mount=type=bind,source="${SCRIPTS_SOURCE}",target=/mnt \
-    --mount=type=cache,target="${_OUTDIR}" \
       source /mnt/build_iso_image.sh; _build_iso_image
 
 
 FROM scratch
 
-ARG _OUTDIR
 ARG IMAGE_NAME
+ARG _OUTDIR
 
 COPY --from=build-iso-image "${_OUTDIR}/${IMAGE_NAME}" "${IMAGE_NAME}"

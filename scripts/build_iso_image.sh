@@ -101,13 +101,13 @@ _build_iso_image() {
         xorrisofs_options+=('-no-pad')
     fi
 
-    if [[ -e "${OUTDIR}/${IMAGE_NAME}" ]]; then
-        rootfs_name="$(xorriso -indev "${OUTDIR}/${IMAGE_NAME}" -ls "${ISO_NAME}/${ARCH}" 2>/dev/null \
+    if [[ -e "${_OUTDIR}/${IMAGE_NAME}" ]]; then
+        rootfs_name="$(xorriso -indev "${_OUTDIR}/${IMAGE_NAME}" -ls "${ISO_NAME}/${ARCH}" 2>/dev/null \
             | egrep "airootfs.(erofs|sfs)" \
             | tr -d \')"
 
-        xorriso -indev "${OUTDIR}/${IMAGE_NAME}" \
-          -outdev "${OUTDIR}/${IMAGE_NAME}" \
+        xorriso -indev "${_OUTDIR}/${IMAGE_NAME}" \
+          -outdev "${_OUTDIR}/${IMAGE_NAME}" \
           -map "${_ISOFS_DIR}/${ISO_NAME}/${ARCH}/${rootfs_name}" "/${ISO_NAME}/${ARCH}/${rootfs_name}" \
           -commit
     else
@@ -122,10 +122,10 @@ _build_iso_image() {
             -publisher "${ISO_PUBLISHER}" \
             -preparer "prepared by ${ISO_NAME}" \
             "${xorrisofs_options[@]}" \
-            -output "${OUTDIR}/${IMAGE_NAME}" \
+            -output "${_OUTDIR}/${IMAGE_NAME}" \
             "${_ISOFS_DIR}/"
     fi
-    du -h -- "${OUTDIR}/${IMAGE_NAME}"
+    du -h -- "${_OUTDIR}/${IMAGE_NAME}"
 }
 
 

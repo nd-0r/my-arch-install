@@ -11,20 +11,16 @@ CACHE_DIR="${BUILD_DIR}/cache"
 FREEZE_FILE="${BUILD_DIR}/freeze"
 CONTAINER_OUTDIR="/var/run/out"
 
-mkdir -p "${BUILD_DIR}"
-[[ -f "${FREEZE_FILE}" ]] || touch "${FREEZE_FILE}"
-
-SOURCE_DATE_EPOCH=$(stat -t '%s' -f '%B' "${FREEZE_FILE}")
-
-ISO_NAME=nd-0r-arch
-ISO_VERSION="$(date -u -j -f '%s' ${SOURCE_DATE_EPOCH} '+%Y-%m-%d')"
-IMAGE_NAME="${ISO_NAME}_${ISO_VERSION}.iso"
-
 declare -i no_cache=0
+build_mode=dev
 
-while getopts 'f' flag; do
+while getopts 'fr' flag; do
     case "$flag" in
         f)
+            no_cache=1
+            ;;
+        r)
+            build_mode=release
             no_cache=1
             ;;
         *)
@@ -34,7 +30,17 @@ done
 
 if (( ${no_cache} == 1 )); then
   docker buildx rm -f ${BUILDER} || true
+  rm "${FREEZE_FILE}" || true
 fi
+
+mkdir -p "${BUILD_DIR}"
+[[ -f "${FREEZE_FILE}" ]] || touch "${FREEZE_FILE}"
+
+SOURCE_DATE_EPOCH=$(stat -t '%s' -f '%B' "${FREEZE_FILE}")
+
+ISO_NAME=nd-0r-arch
+ISO_VERSION="$(date -u -j -f '%s' ${SOURCE_DATE_EPOCH} '+%Y-%m-%d')"
+IMAGE_NAME="${ISO_NAME}_${ISO_VERSION}_${build_mode}.iso"
 
 function cleanup() {
   docker buildx rm --keep-state -f ${BUILDER} || true
@@ -43,23 +49,24 @@ function cleanup() {
 
 trap 'cleanup' EXIT
 
-./installer/build.sh
+if [[ "${build_mode}" == "release" ]]; then
+  ./installer/build.sh pkg
+fi
 
 {
   docker buildx ls --format json | jq -r '.Name' | grep "${BUILDER}"
 } || {
-  docker buildx create --driver-opt image=moby/buildkit:master  \
+  docker buildx create --driver-opt image=moby/buildkit:master \
                        --name "${BUILDER}" \
                        --buildkitd-flags '--allow-insecure-entitlement security.insecure'
 }
-
-  # --cache-to type=local,dest="${CACHE_DIR}-new" \
-  # --cache-from type=local,src="${CACHE_DIR}" \
 
 declare -a build_args=(
   --builder "${BUILDER}"
   --progress plain
   --allow security.insecure
+  --build-arg BUILD_MODE="${build_mode}"
+  --build-arg AIROOTFS_SOURCE="airootfs.${build_mode}"
   --build-arg SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
   --build-arg ISO_VERSION="${ISO_VERSION}"
   --build-arg ISO_UUID="$(date -u -j -f '%s' ${SOURCE_DATE_EPOCH} '+%Y-%m-%d-%H-%M-%S-00')"

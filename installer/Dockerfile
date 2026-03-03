@@ -1,4 +1,4 @@
-FROM python AS zipapp
+FROM python AS zipapp-build
 
 WORKDIR /build
 
@@ -9,7 +9,12 @@ RUN python -m zipapp installer \
     -p "/usr/bin/env python3"
 
 
-FROM archlinux AS makepkg
+FROM scratch AS zipapp
+
+COPY --from=zipapp-build /build/installer.pyz .
+
+
+FROM archlinux AS makepkg-build
 
 # Source: https://github.com/zaggash/docker-makepkg/blob/master/Dockerfile
 RUN --mount=type=cache,target=/var/cache/pacman/pkg \
@@ -33,7 +38,7 @@ WORKDIR /build
 
 COPY PKGBUILD .
 COPY installer.install .
-COPY --from=zipapp /build/installer.pyz .
+COPY --from=zipapp-build /build/installer.pyz .
 COPY installer.service .
 
 RUN --mount=type=cache,target=/var/cache/pacman/pkg \
@@ -41,6 +46,6 @@ RUN --mount=type=cache,target=/var/cache/pacman/pkg \
       makepkg -f -Cs
 
 
-FROM scratch
+FROM scratch AS pkg
 
-COPY --from=makepkg /build/*.pkg.tar.zst .
+COPY --from=makepkg-build /build/*.pkg.tar.zst .

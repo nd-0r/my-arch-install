@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "installer"
+version = "0.1.0"
+description = "My installer for Arch Linux"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "archinstall>=3.0.15",
+]
+
+
+[project.scripts]
+installer = "installer.main:main"
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+exclude = [ ".venv" ]

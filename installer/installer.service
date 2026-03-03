@@ -1,7 +1,8 @@
 [Unit]
 Description=Automated Arch Install
 Wants=network-online.target
-After=network-online.target
+Requires=dev-sda.device
+After=network-online.target dev-sda.device
 
 [Service]
 Type=oneshot
